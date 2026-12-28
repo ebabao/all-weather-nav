@@ -580,7 +580,7 @@ $("#hPrev").addEventListener("click",()=>{S.hpage--;renderHistory();});
 $("#hNext").addEventListener("click",()=>{S.hpage++;renderHistory();});
 let rt=null;window.addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(()=>renderEquity(),160);});
 (function navSpy(){
- const links=$$("#navlinks a"),secs=links.map(a=>document.querySelector(a.getAttribute("href"))).filter(Boolean);
+ const links=$$("#navlinks a").filter(a=>(a.getAttribute("href")||"").startsWith("#")),secs=links.map(a=>document.querySelector(a.getAttribute("href"))).filter(Boolean);
  const mark=()=>{let cur=secs[0];
   secs.forEach(s=>{if(s.getBoundingClientRect().top<=120)cur=s;});
   if(window.innerHeight+window.scrollY>=document.body.scrollHeight-4)cur=secs[secs.length-1];
