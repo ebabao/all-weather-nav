@@ -108,10 +108,13 @@ jobs:
 
       - name: 组装站点（仅页面与数据接口，不暴露脚本与模型文件）
         run: |
-          mkdir -p site/data
+          mkdir -p site/data site/v4-main/data
           cp index.html .nojekyll site/
           cp data/* site/data/
-          ls -la site/ site/data/
+          # 同步携带 v4-main 子站，保证主看板每次部署不会覆盖子站
+          cp v4-main/index.html v4-main/.nojekyll site/v4-main/
+          find v4-main/data -maxdepth 1 -type f -exec cp {} site/v4-main/data/ \;
+          ls -la site/ site/data/ site/v4-main/
 
       - uses: actions/configure-pages@v5
 

@@ -1,0 +1,112 @@
+name: v4-MAIN 每日同步并部署净值子站
+
+# 子站路径：https://ebabao.github.io/all-weather-nav/v4-main/
+# 与主看板共用 concurrency 锁 aw-nav-sync：两边串行 sync + deploy，
+# 每次部署都组装完整站点（主看板 + v4-main），绝不互相覆盖 Pages 产物。
+
+on:
+  schedule:
+    # 北京时间 19:50（主看板 19:20 后错峰 30 分钟）
+    - cron: '50 11 * * *'
+    # 北京时间 21:20（主看板 21:00 后冗余兜底，幂等无变化不重复提交）
+    - cron: '20 13 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '强制重写接口（忽略幂等跳过）'
+        type: boolean
+        default: false
+      no_refresh:
+        description: '跳过抓数，用仓库内快照回放'
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - 'v4-main/index.html'
+      - 'v4-main/config/**'
+      - 'v4-main/scripts/**'
+      - 'v4-main/src/**'
+      - 'v4-main/tests/**'
+      - 'v4-main/requirements.txt'
+      - '.github/workflows/v4main_sync.yml'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: aw-nav-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: v4-main
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: v4-main/requirements.txt
+
+      - name: 安装依赖
+        run: pip install -r requirements.txt
+
+      - name: 回归测试（无未来函数 / 黄金基线 / 数据门禁 / 接口契约）
+        run: python -m pytest -q tests/
+
+      - name: 每日同步（抓数 → 回放 → 生成接口 → 校验 → 审计）
+        run: |
+          ARGS=""
+          if [ "${{ inputs.no_refresh }}" = "true" ]; then ARGS="$ARGS --no-refresh"; fi
+          if [ "${{ inputs.force }}" = "true" ]; then ARGS="$ARGS --force"; fi
+          python scripts/sync_daily.py $ARGS
+
+      - name: 提交子站数据变更（仅提交 v4-main/data，幂等无变化则跳过）
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "${{ github.workspace }}" add v4-main/data/
+          if git -C "${{ github.workspace }}" diff --cached --quiet; then
+            echo "本次无数据变化，跳过提交"
+          else
+            git -C "${{ github.workspace }}" commit -m "chore(v4-main): 更新 v4-MAIN 净值子站数据"
+            git -C "${{ github.workspace }}" pull --rebase origin main
+            git -C "${{ github.workspace }}" push origin HEAD:main
+          fi
+
+  deploy:
+    needs: sync
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: 组装完整站点（主看板 + v4-main 子站）
+        run: |
+          mkdir -p site/data site/v4-main/data
+          cp index.html .nojekyll site/
+          cp data/* site/data/
+          cp v4-main/index.html v4-main/.nojekyll site/v4-main/
+          find v4-main/data -maxdepth 1 -type f -exec cp {} site/v4-main/data/ \;
+          ls -la site/ site/v4-main/
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

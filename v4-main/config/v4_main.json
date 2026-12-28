@@ -1,0 +1,50 @@
+{
+  "model": "国泰海通均衡配置 CI011001.WI · v4-MAIN 低回撤突破版",
+  "model_code": "ci011001_v4_main",
+  "engine_version": "v4main/engine@1.0.0",
+  "eval_start": "2009-12-24",
+  "cov_win": 60,
+  "cost": {
+    "fin_rate": 0.05,
+    "cash_rate": 0.02,
+    "fee_rate": 0.0002,
+    "fee_note": "标准 ETF 摩擦：单边万2 / 双边万4；压力口径 fee_rate=0.001 仅用于回归对照"
+  },
+  "params": {
+    "wb_vec": [0.60, 0.16, 0.10, 0.14, 0.02, 0.08],
+    "blend": 0.6,
+    "L": 1.4,
+    "w_cap": [0.85, 0.60, 0.50, 0.35, 0.20, 0.18],
+    "gross_cap": 1.6,
+    "th": [0.025, 0.05, 0.05, 0.07, 0.10, 0.10],
+    "pk": [40, 60, 60, 40, 60, 40],
+    "rma": [20, 20, 20, 30, 40, 30],
+    "cool": [15, 20, 20, 20, 20, 20],
+    "vk": [2.5, 2.6, 2.6, 2.6, 2.6, 2.6],
+    "vhyst": 0.85,
+    "vcool": 5,
+    "confirm": 2,
+    "reentry_clock_only": true,
+    "sv_clock_only": true,
+    "ma_in": [20, 20, 20, 0, 40, 40],
+    "ma_out": [40, 80, 80, 0, 40, 40],
+    "ma_clock_only": false,
+    "rebal_clock": 20,
+    "vol_cap": 0.035,
+    "mv_band": 0.3,
+    "pdd": 0.025,
+    "pscale": 0.0,
+    "pcool": 20,
+    "pma_win": 20,
+    "drift_hold": true
+  },
+  "policy": {
+    "refresh_retry_max": 2,
+    "refresh_timeout_sec": 180,
+    "bond_consistency_max_ratio_dev": 0.0005,
+    "fallback": "抓数失败 → 保留仓库内上一版 data/raw 快照，标记 source=cache_fallback，绝不编造数据",
+    "idempotency": "数据指纹 + 参数指纹一致则跳过重写，仅追加 skipped 巡检记录",
+    "no_lookahead": "T 日收盘更新风控/均线状态，T+1 日执行；前缀截断重算差异必须为 0",
+    "official_benchmark": "nav.csv(CI011001.WI) 来自 Wind，无公开免费 API；若晚于债券/行情更新，看板显式标注基准滞后天数，绝不补造基准收益"
+  }
+}
