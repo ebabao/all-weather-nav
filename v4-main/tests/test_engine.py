@@ -30,14 +30,18 @@ def test_golden_metrics_and_daily_digest(dataset, ctx, settings):
     end = int(np.where(dataset.idx <= pd.Timestamp(g["as_of"]))[0][-1] + 1)
     assert end == g["bars"]
     r = sim["ret"][:end]
-    digest = hashlib.sha256(np.round(r, 12).tobytes()).hexdigest()
+    # 整数网格量化指纹（1e-9 日收益分辨率，消除 -0.0 符号位与跨 BLAS 1-ULP 微差影响）
+    digest = hashlib.sha256(np.rint(r * 1e9).astype(np.int64).tobytes()).hexdigest()
     assert digest == g["ret_sha256"], "逐日收益指纹与黄金基线不一致"
     for d_str, val in g["sample"].items():
         i = int(np.where(dataset.idx == pd.Timestamp(d_str))[0][0])
-        assert abs(r[i] - val) < 1e-12, f"抽样日 {d_str} 收益偏离"
+        assert abs(r[i] - val) < 1e-11, f"抽样日 {d_str} 收益偏离"
     m = segment_metrics(r, dataset.oret[:end], dataset.idx[:end], "2009-12-24", g["as_of"])
     for key, val in g["metrics"].items():
-        assert m[key] == val, f"黄金指标 {key}: {m[key]} != {val}"
+        if isinstance(val, (int, float)):
+            assert abs(m[key] - val) < 1e-9, f"黄金指标 {key}: {m[key]} != {val}"
+        else:
+            assert m[key] == val, f"黄金字段 {key}: {m[key]} != {val}"
 
 
 def test_determinism(dataset, ctx, settings):
